@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="blue">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Điều Khiển Cánh Tay Robot (ESP32-S3 WiFi)</title>
+  <style>
+    /* ===== CÁC BỘ MÀU NỀN TÙY CHỌN (THEMES) ===== */
+    :root, [data-theme="blue"] {
+      --bg-body: #16263d;
+      --bg-panel: #1e3352;
+      --bg-panel-inner: #15253d;
+      --border-panel: rgba(255, 255, 255, 0.12);
+      --bg-track: #1b2f4c;
+      --text-main: #f8fafc;
+      --text-sub: #93c5fd;
+      --accent: #38bdf8;
+      --connector: rgba(255, 255, 255, 0.35);
+    }
+
+    [data-theme="navy"] {
+      --bg-body: #0c121e;
+      --bg-panel: #141b2d;
+      --bg-panel-inner: #0f1624;
+      --border-panel: rgba(255, 255, 255, 0.08);
+      --bg-track: #1d273a;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+      --accent: #38bdf8;
+      --connector: #2a374f;
+    }
+
+    [data-theme="charcoal"] {
+      --bg-body: #181a20;
+      --bg-panel: #22252e;
+      --bg-panel-inner: #1a1c24;
+      --border-panel: rgba(255, 255, 255, 0.08);
+      --bg-track: #2c303c;
+      --text-main: #f3f4f6;
+      --text-sub: #9ca3af;
+      --accent: #60a5fa;
+      --connector: #383e4e;
+    }
+
+    [data-theme="black"] {
+      --bg-body: #09090b;
+      --bg-panel: #141418;
+      --bg-panel-inner: #0c0c0e;
+      --border-panel: rgba(255, 255, 255, 0.08);
+      --bg-track: #222228;
+      --text-main: #ffffff;
+      --text-sub: #a1a1aa;
+      --accent: #38bdf8;
+      --connector: #282832;
+    }
+
+    [data-theme="forest"] {
+      --bg-body: #0b1713;
+      --bg-panel: #13241e;
+      --bg-panel-inner: #0d1a15;
+      --border-panel: rgba(255, 255, 255, 0.08);
+      --bg-track: #1d332b;
+      --text-main: #f0fdf4;
+      --text-sub: #86efac;
+      --accent: #34d399;
+      --connector: #264439;
+    }
+
+    [data-theme="coffee"] {
+      --bg-body: #171311;
+      --bg-panel: #231c19;
+      --bg-panel-inner: #191412;
+      --border-panel: rgba(255, 255, 255, 0.08);
+      --bg-track: #332824;
+      --text-main: #fef3c7;
+      --text-sub: #fbbf24;
+      --accent: #f59e0b;
+      --connector: #42342e;
+    }
+
+    [data-theme="light"] {
+      --bg-body: #e2e8f0;
+      --bg-panel: #ffffff;
+      --bg-panel-inner: #f1f5f9;
+      --border-panel: rgba(0, 0, 0, 0.08);
+      --bg-track: #222226;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --accent: #2563eb;
+      --connector: #cbd5e1;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg-body);
+      color: var(--text-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overflow-y: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 6px 10px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 940px;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      margin: 0 auto;
+      gap: 6px;
+    }
+
+    /* ===== THANH TIÊU ĐỀ & KẾT NỐI ===== */
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 8px 8px;
+      border-bottom: 1px solid var(--border-panel);
+      flex-shrink: 0;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      transition: all 0.3s;
+    }
+
+    .status-badge.connected {
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .theme-select, .ip-input {
+      background: var(--bg-panel-inner);
+      color: var(--text-main);
+      border: 1px solid var(--border-panel);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      outline: none;
+    }
+
+    .theme-select {
+      cursor: pointer;
+    }
+
+    .ip-input {
+      width: 115px;
+      font-family: monospace;
+      text-align: center;
+    }
+
+    .btn-connect {
+      background: #059669;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn-connect:hover { background: #047857; }
+    .btn-connect:active { transform: scale(0.96); }
+    .btn-connect.connected { background: #dc2626; }
+
+    /* ===== BỐ CỤC 2 CỘT ĐỐI XỨNG CÂN BẰNG ===== */
+    .main-body {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 16px;
+      margin: 8px 0;
+      min-height: 0;
+    }
+
+    /* ===== CỘT TRÁI: BẢNG LẬP TRÌNH & BƯỚC ===== */
+    .left-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .panel-heading {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .btn-action {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .btn-action:active { transform: scale(0.96); }
+
+    .btn-save {
+      background: #2563eb;
+      color: #ffffff;
+      grid-column: span 2;
+    }
+    .btn-save:hover { background: #1d4ed8; }
+
+    .btn-run {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .btn-run:hover { background: #15803d; }
+    .btn-run.running {
+      background: #ea580c;
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { opacity: 0.85; }
+      to { opacity: 1; }
+    }
+
+    .btn-reset-steps {
+      background: var(--bg-track);
+      color: var(--text-main);
+    }
+    .btn-reset-steps:hover { opacity: 0.9; }
+
+    .btn-home {
+      background: #475569;
+      color: #ffffff;
+      grid-column: span 2;
+    }
+    .btn-home:hover { background: #334155; }
+
+    .step-mode-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-panel-inner);
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      color: var(--text-main);
+      border: 1px solid var(--border-panel);
+    }
+
+    .step-mode-toggle {
+      display: flex;
+      gap: 4px;
+    }
+
+    .btn-step-mode {
+      border: 1px solid var(--border-panel);
+      background: var(--bg-panel);
+      color: var(--text-sub);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-step-mode:hover { border-color: var(--accent); }
+    .btn-step-mode.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+
+    .delay-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-panel-inner);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      color: var(--text-main);
+      border: 1px solid var(--border-panel);
+    }
+
+    .delay-input {
+      width: 60px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      color: var(--accent);
+      border-radius: 4px;
+      padding: 2px 6px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .steps-container {
+      flex: 1;
+      background: var(--bg-panel-inner);
+      border: 1px solid var(--border-panel);
+      border-radius: 8px;
+      padding: 6px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 0;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-panel);
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .step-item:hover { filter: brightness(1.15); }
+    .step-item.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      font-weight: 700;
+    }
+
+    .step-badge { color: var(--accent); font-weight: 700; }
+    .step-angles { font-family: monospace; font-size: 10px; color: var(--text-sub); }
+    .step-del { color: #ef4444; cursor: pointer; padding: 0 4px; font-size: 12px; }
+
+    .empty-steps {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-sub);
+      font-size: 11px;
+      text-align: center;
+      padding: 10px;
+      line-height: 1.5;
+    }
+
+    /* ===== CỘT PHẢI: KHUNG ĐIỀU KHIỂN KHỚP ===== */
+    .right-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      border-radius: 16px;
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      gap: 2px;
+      min-height: 0;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      height: 38px;
+      width: 100%;
+    }
+
+    .slider-connector {
+      display: flex;
+      align-items: center;
+      width: 135px;
+      flex-shrink: 0;
+    }
+
+    .joint-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      width: 105px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .joint-name:hover { color: var(--accent); }
+
+    .connector-line {
+      flex: 1;
+      height: 2px;
+      background: var(--connector);
+      margin-right: 6px;
+    }
+
+    .slider-track-box {
+      flex: 1;
+      max-width: 320px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: #222226;
+      border-radius: 20px;
+      padding: 0 4px;
+      height: 34px;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      outline: none;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.15);
+      background: #f8fafc;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: none;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      cursor: pointer;
+    }
+
+    .val-pill {
+      background: #222226;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      font-size: 15px;
+      font-weight: 700;
+      height: 34px;
+      min-width: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 20px;
+      margin-left: 10px;
+      flex-shrink: 0;
+      letter-spacing: 0.5px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+
+    .btn-90 {
+      background: transparent;
+      border: 1px solid var(--border-panel);
+      color: var(--text-sub);
+      border-radius: 8px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 6px;
+      cursor: pointer;
+      margin-left: 8px;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-90:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+    }
+
+    .speed-row .slider-connector {
+      width: 120px;
+      justify-content: flex-end;
+    }
+
+    .speedo-icon {
+      margin-right: 6px;
+      display: flex;
+      align-items: center;
+    }
+    .speedo-icon svg {
+      width: 20px;
+      height: 20px;
+      fill: var(--text-main);
+    }
+
+    .speed-btn-group {
+      flex: 1;
+      max-width: 388px;
+      display: flex;
+      gap: 8px;
+      height: 36px;
+    }
+
+    .btn-speed-mode {
+      flex: 1;
+      border: 1px solid var(--border-panel);
+      background: var(--bg-panel-inner);
+      color: var(--text-sub);
+      border-radius: 18px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .btn-speed-mode:hover {
+      filter: brightness(1.2);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .btn-speed-mode.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.5);
+    }
+
+    /* ===== THANH DƯỚI CÙNG ===== */
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px 2px 8px;
+      border-top: 1px solid var(--border-panel);
+      flex-shrink: 0;
+    }
+
+    .status-text { font-size: 11px; color: var(--text-sub); }
+
+    .btn-stop-all {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s;
+    }
+    .btn-stop-all:hover { background: #b91c1c; }
+    .btn-stop-all.stopped {
+      background: #16a34a;
+      animation: pulse 1s infinite alternate;
+    }
+    .btn-stop-all.stopped:hover { background: #15803d; }
+
+    button { touch-action: manipulation; }
+    input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-action:disabled, .btn-90:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .toast {
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      padding: 6px 14px;
+      border-radius: 14px;
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 2000;
+      border: 1px solid var(--border-panel);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 820px) {
+      .main-body {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .left-panel {
+        order: 2;
+      }
+      .right-panel {
+        order: 1;
+        padding: 10px 12px;
+      }
+      .slider-row {
+        height: 36px;
+      }
+      .slider-connector {
+        width: 110px;
+      }
+      .joint-name {
+        width: 85px;
+        font-size: 11px;
+      }
+      .val-pill {
+        min-width: 50px;
+        font-size: 13px;
+        height: 30px;
+      }
+      .slider-track-box {
+        height: 30px;
+      }
+      .header-bar {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .brand-title {
+        font-size: 13px;
+      }
+      .top-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .ip-input {
+        width: 95px;
+      }
+    }
+
+    @media (max-height: 620px) {
+      body {
+        padding: 4px 8px;
+      }
+      .slider-row {
+        height: 32px;
+      }
+      .slider-track-box {
+        height: 28px;
+      }
+      .val-pill {
+        height: 28px;
+        font-size: 13px;
+        min-width: 50px;
+      }
+      .right-panel {
+        padding: 8px 12px;
+      }
+      .left-panel {
+        padding: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- TIÊU ĐỀ & KẾT NỐI WIFI -->
+    <div class="header-bar">
+      <div class="brand-title">
+        <span>🦾 Điều Khiển Cánh Tay Robot (ESP32-S3)</span>
+        <span class="status-badge" id="statusBadge">
+          <span class="status-dot"></span>
+          <span id="statusText">Chưa kết nối WiFi</span>
+        </span>
+      </div>
+
+      <div class="top-controls">
+        <select class="theme-select" id="themeSelect" onchange="changeTheme(this.value)" title="Chọn màu nền yêu thích">
+          <option value="blue" selected>🌊 Xanh Dương Dịu</option>
+          <option value="navy">🌌 Xanh Navy Đậm</option>
+          <option value="charcoal">🕶 Xám Khói</option>
+          <option value="black">🖤 Đen Carbon</option>
+          <option value="forest">🌲 Xanh Rêu</option>
+          <option value="coffee">☕ Nâu Trầm</option>
+          <option value="light">☀️ Sáng Tinh Tế</option>
+        </select>
+
+        <input type="text" class="ip-input" id="espIpInput" value="192.168.4.1" title="Địa chỉ IP của ESP32-S3">
+
+        <button class="btn-connect" id="btnConnect" onclick="toggleConnect()">
+          <span>📶 Kết Nối WiFi</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- NỘI DUNG 2 CỘT -->
+    <div class="main-body">
+
+      <!-- CỘT TRÁI: ĐIỀU KHIỂN BƯỚC & TỰ ĐỘNG -->
+      <div class="left-panel">
+        <div class="panel-heading">
+          <span>Tự Động Hóa</span>
+          <span id="stepCountText" style="color: var(--accent);">0 bước</span>
+        </div>
+
+        <div class="action-grid">
+          <button class="btn-action btn-save" onclick="saveCurrentStep()" title="Lưu lại góc hiện tại của 6 khớp">
+            💾 LƯU BƯỚC (SAVE)
+          </button>
+          <button class="btn-action btn-run" id="btnRun" onclick="toggleRun()" title="Chạy lặp lại các bước đã lưu">
+            ▶ CHẠY (RUN)
+          </button>
+          <button class="btn-action btn-reset-steps" onclick="clearAllSteps()" title="Xóa toàn bộ các bước đã lưu">
+            🗑 XÓA BƯỚC
+          </button>
+          <button class="btn-action btn-home" onclick="resetAllHome()" title="Đưa tất cả khớp về góc 90°">
+            🔄 VỀ GIỮA (90°)
+          </button>
+        </div>
+
+        <div class="step-mode-box">
+          <span>Kiểu chạy:</span>
+          <div class="step-mode-toggle">
+            <button class="btn-step-mode active" id="btn-mode-seq" onclick="setRunMode('seq')" title="Chạy từng con một (Rất êm, không sụt áp)">➡️ Lần lượt</button>
+            <button class="btn-step-mode" id="btn-mode-sim" onclick="setRunMode('sim')" title="Chạy cả 6 con cùng một lúc">⚡ Cùng lúc</button>
+          </div>
+        </div>
+
+        <div class="delay-box">
+          <span>Thời gian nghỉ mỗi bước:</span>
+          <div>
+            <input type="number" class="delay-input" id="stepDelay" value="800" min="100" max="5000" step="100">
+            <span>ms</span>
+          </div>
+        </div>
+
+        <div class="panel-heading" style="margin-top: 2px;">
+          <span>Danh sách bước</span>
+        </div>
+        <div class="steps-container" id="stepsList">
+          <div class="empty-steps">Chưa có bước nào.<br>Chỉnh thanh trượt rồi bấm <b>"LƯU BƯỚC"</b>.</div>
+        </div>
+      </div>
+
+      <!-- CỘT PHẢI: CÁC THANH TRƯỢT -->
+      <div class="right-panel" id="slidersList"></div>
+
+    </div>
+
+    <!-- THANH CUỐI CÙNG -->
+    <div class="bottom-bar">
+      <span class="status-text" id="logPreview">Đang chờ kết nối WebSocket...</span>
+      <button class="btn-stop-all" id="btnEmergencyStop" onclick="emergencyStop()">🛑 DỪNG KHẨN CẤP</button>
+    </div>
+
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ===== CHUYỂN ĐỔI MÀU NỀN THEME =====
+    function changeTheme(themeName) {
+      document.documentElement.setAttribute('data-theme', themeName);
+      localStorage.setItem('robot_theme', themeName);
+    }
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem('robot_theme') || 'blue';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      const themeSelect = document.getElementById('themeSelect');
+      if (themeSelect) themeSelect.value = savedTheme;
+    }
+
+    // Định nghĩa 6 khớp robot
+    const KHOP_ROBOT = [
+      { id: 1, ten: "Đế Xoay (K5)", min: 0, max: 180, defaultVal: 90 },
+      { id: 2, ten: "Khớp Vai (K4)", min: 0, max: 180, defaultVal: 90 },
+      { id: 3, ten: "Khớp Khuỷu (K3)", min: 0, max: 180, defaultVal: 90 },
+      { id: 4, ten: "Cổ Tay Xoay (K2)", min: 0, max: 180, defaultVal: 90 },
+      { id: 5, ten: "Cổ Tay Gập (K1)", min: 0, max: 180, defaultVal: 90 },
+      { id: 6, ten: "Tay Kẹp (K0)", min: 0, max: 123, defaultVal: 60 }
+    ];
+
+    let currentSpeedMode = localStorage.getItem("robot_speed_mode") || "TB";
+
+    let savedSteps = [];
+    let isRunning = false;
+    let runStepIndex = 0;
+    let runTimer = null;
+
+    let ws = null;
+    let isConnected = false;
+    let isWebStopped = false;
+    let isHardwareLocked = false;
+
+    function renderSliders() {
+      const container = document.getElementById("slidersList");
+      let html = "";
+
+      KHOP_ROBOT.forEach(k => {
+        const saved = localStorage.getItem("servo_" + k.id);
+        const val = saved !== null ? parseInt(saved) : k.defaultVal;
+        const pad = String(val).padStart(3, "0");
+
+        html += `
+          <div class="slider-row">
+            <div class="slider-connector">
+              <span class="joint-name" onclick="resetSingle(${k.id})" title="Nhấn để về 90°">${k.ten}</span>
+              <div class="connector-line"></div>
+            </div>
+            <div class="slider-track-box">
+              <input type="range" min="${k.min}" max="${k.max}" value="${val}" id="slider-${k.id}" 
+                oninput="onServoChange(${k.id}, this.value)"
+                onchange="onServoRelease(${k.id}, this.value)">
+            </div>
+            <span class="val-pill" id="val-${k.id}">${pad}</span>
+            <button class="btn-90" onclick="resetSingle(${k.id})" title="Về vị trí cân bằng">${k.id === 6 ? '60°' : '90°'}</button>
+          </div>
+        `;
+      });
+
+      html += `
+        <div class="slider-row speed-row">
+          <div class="slider-connector">
+            <span class="speedo-icon" title="Chọn mức tốc độ">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 4a8 8 0 0 0-8 8c0 2.21.89 4.21 2.34 5.66l1.41-1.42A5.98 5.98 0 0 1 6 12a6 6 0 1 1 11.23 2.94l1.42 1.42A7.96 7.96 0 0 0 20 12a8 8 0 0 0-8-8zm-1 4v5.58l-2.79 2.8 1.42 1.41L12 15.41V8h-1z"/>
+              </svg>
+            </span>
+            <div class="connector-line"></div>
+          </div>
+          <div class="speed-btn-group">
+            <button class="btn-speed-mode ${currentSpeedMode === 'CHAM' ? 'active' : ''}" id="btn-spd-CHAM" onclick="setSpeedMode('CHAM')" title="0.7x — Tăng giảm tốc siêu êm, nhẹ khớp vai">🐢 CHẬM</button>
+            <button class="btn-speed-mode ${currentSpeedMode === 'TB' ? 'active' : ''}" id="btn-spd-TB" onclick="setSpeedMode('TB')" title="1.2x — Cân bằng, tăng giảm tốc mượt mà">🚗 VỪA</button>
+            <button class="btn-speed-mode ${currentSpeedMode === 'NHANH' ? 'active' : ''}" id="btn-spd-NHANH" onclick="setSpeedMode('NHANH')" title="2.2x — Nhanh nhạy nhưng vẫn hãm mềm chống giật">⚡ NHANH</button>
+          </div>
+        </div>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    // Bộ đệm gửi lệnh qua WebSocket (chống nghẽn khi kéo nhanh)
+    const targetAngles = {};
+    const lastSentAngles = {};
+    let targetSpeed = null;
+    let lastSentSpeed = null;
+    let dispatchScheduled = false;
+
+    function onServoChange(id, val) {
+      if (warnIfLocked()) return;
+      const num = parseInt(val);
+      const pad = String(num).padStart(3, "0");
+      document.getElementById("val-" + id).textContent = pad;
+      targetAngles[id] = num;
+      scheduleDispatch();
+    }
+
+    function onServoRelease(id, val) {
+      localStorage.setItem("servo_" + id, val);
+    }
+
+    function scheduleDispatch() {
+      if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (dispatchScheduled) return;
+      dispatchScheduled = true;
+      setTimeout(dispatchWebSocket, 15);
+    }
+
+    function dispatchWebSocket() {
+      dispatchScheduled = false;
+      if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+      const cmds = [];
+
+      if (targetSpeed !== null && targetSpeed !== lastSentSpeed) {
+        cmds.push(`SPD:${targetSpeed}`);
+        lastSentSpeed = targetSpeed;
+      }
+
+      for (let id = 1; id <= 6; id++) {
+        if (targetAngles[id] !== undefined && targetAngles[id] !== lastSentAngles[id]) {
+          const pad = String(targetAngles[id]).padStart(3, "0");
+          cmds.push(`S${id}:${pad}`);
+          lastSentAngles[id] = targetAngles[id];
+        }
+      }
+
+      if (cmds.length > 0) {
+        ws.send(cmds.join("\n"));
+        document.getElementById("logPreview").textContent = `Đã gửi: ${cmds.join(", ")}`;
+      }
+    }
+
+    function resetSingle(id) {
+      if (warnIfLocked()) return;
+      const k = KHOP_ROBOT.find(x => x.id === id);
+      const defaultGoc = k ? k.defaultVal : 90;
+      const slider = document.getElementById("slider-" + id);
+      slider.value = defaultGoc;
+      onServoChange(id, defaultGoc);
+      onServoRelease(id, defaultGoc);
+    }
+
+    function setSpeedMode(mode) {
+      currentSpeedMode = mode;
+      localStorage.setItem("robot_speed_mode", mode);
+
+      ['CHAM', 'TB', 'NHANH'].forEach(m => {
+        const btn = document.getElementById("btn-spd-" + m);
+        if (btn) btn.classList.toggle("active", m === mode);
+      });
+
+      targetSpeed = mode;
+      if (isConnected && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(`SPD:${mode}`);
+        lastSentSpeed = mode;
+      }
+
+      const ten = mode === 'CHAM' ? '🐢 Chậm (Siêu êm)' : mode === 'TB' ? '🚗 Vừa (Mượt mà)' : '⚡ Nhanh (Tăng tốc mềm)';
+      showToast(`Đã chọn: ${ten}`);
+      document.getElementById("logPreview").textContent = `Đã chọn tốc độ: ${ten}`;
+    }
+
+    function sendAllJointsPose(anglesArr) {
+      anglesArr.forEach((ang, idx) => {
+        const k = KHOP_ROBOT[idx];
+        const safe = Math.max(k.min, Math.min(k.max, parseInt(ang)));
+        const slider = document.getElementById("slider-" + k.id);
+        if (slider) slider.value = safe;
+        const pill = document.getElementById("val-" + k.id);
+        if (pill) pill.textContent = String(safe).padStart(3, "0");
+        targetAngles[k.id] = safe;
+        lastSentAngles[k.id] = safe;
+        localStorage.setItem("servo_" + k.id, safe);
+      });
+      if (isConnected && ws && ws.readyState === WebSocket.OPEN) {
+        const cmd = `P:${anglesArr.join(",")}`;
+        ws.send(cmd);
+        document.getElementById("logPreview").textContent = `Đã gửi đồng bộ: ${cmd}`;
+      }
+    }
+
+    function resetAllHome() {
+      if (warnIfLocked()) return;
+      sendAllJointsPose(KHOP_ROBOT.map(k => k.defaultVal));
+      showToast("Tất cả đã về vị trí cân bằng");
+    }
+
+    // ===== LẬP TRÌNH BƯỚC (LƯU VĨNH VIỄN TRÊN FLASH ESP32 + LOCALSTORAGE) =====
+    function normalizeStep(item) {
+      const obj = {};
+      if (Array.isArray(item)) {
+        KHOP_ROBOT.forEach((k, idx) => {
+          const v = parseInt(item[idx]);
+          obj[k.id] = isNaN(v) ? k.defaultVal : Math.max(k.min, Math.min(k.max, v));
+        });
+      } else if (item && typeof item === "object") {
+        KHOP_ROBOT.forEach(k => {
+          const v = parseInt(item[k.id]);
+          obj[k.id] = isNaN(v) ? k.defaultVal : Math.max(k.min, Math.min(k.max, v));
+        });
+      }
+      return obj;
+    }
+
+    function loadStepsFromLocal() {
+      try {
+        const raw = localStorage.getItem("robot_saved_steps");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed.map(normalizeStep);
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    function syncStepsToESP32() {
+      const compact = savedSteps.map(step => KHOP_ROBOT.map(k => step[k.id]));
+      const jsonStr = JSON.stringify(compact);
+      localStorage.setItem("robot_saved_steps", jsonStr);
+      if (isConnected && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(`SAVE_STEPS:${jsonStr}`);
+      }
+    }
+
+    savedSteps = loadStepsFromLocal();
+
+    function saveCurrentStep() {
+      const current = {};
+      KHOP_ROBOT.forEach(k => {
+        current[k.id] = parseInt(document.getElementById("slider-" + k.id).value);
+      });
+      savedSteps.push(current);
+      renderStepsList();
+      syncStepsToESP32();
+      showToast(`Đã lưu vĩnh viễn Bước ${savedSteps.length}!`);
+    }
+
+    function renderStepsList() {
+      const container = document.getElementById("stepsList");
+      document.getElementById("stepCountText").textContent = `${savedSteps.length} bước`;
+
+      if (savedSteps.length === 0) {
+        container.innerHTML = `<div class="empty-steps">Chưa có bước nào.<br>Chỉnh thanh trượt rồi bấm <b>"LƯU BƯỚC"</b>.</div>`;
+        return;
+      }
+
+      let html = "";
+      savedSteps.forEach((step, idx) => {
+        const angles = KHOP_ROBOT.map(k => step[k.id]).join(",");
+        const isActive = isRunning && (runStepIndex === idx);
+        html += `
+          <div class="step-item ${isActive ? 'active' : ''}" onclick="applyStep(${idx})">
+            <span class="step-badge">Bước ${idx + 1}</span>
+            <span class="step-angles">[${angles}]</span>
+            <span class="step-del" onclick="event.stopPropagation(); deleteStep(${idx})" title="Xóa">✕</span>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    let runMode = localStorage.getItem('robot_run_mode') || 'seq';
+
+    function setRunMode(mode) {
+      runMode = mode;
+      localStorage.setItem('robot_run_mode', mode);
+      const btnSeq = document.getElementById('btn-mode-seq');
+      const btnSim = document.getElementById('btn-mode-sim');
+      if (btnSeq && btnSim) {
+        btnSeq.classList.toggle('active', mode === 'seq');
+        btnSim.classList.toggle('active', mode === 'sim');
+      }
+      const text = mode === 'seq' ? '➡️ Đã chọn: Chạy Lần Lượt từng con' : '⚡ Đã chọn: Chạy Cùng Lúc cả 6 con';
+      showToast(text);
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    const V_MAX_CO_SO = [45, 30, 35, 60, 60, 70];
+    const A_MAX_CO_SO = [100, 60, 75, 140, 140, 150];
+    const HE_SO_TOC_DO = {
+      CHAM:  [0.7, 0.6],
+      TB:    [1.2, 1.2],
+      NHANH: [2.2, 2.4]
+    };
+
+    function getServoTransitTime(diffAngles, jointIdx = 1) {
+      if (diffAngles <= 0) return 0;
+      const [hv, ha] = HE_SO_TOC_DO[currentSpeedMode] || HE_SO_TOC_DO.TB;
+      const vmax = (V_MAX_CO_SO[jointIdx] || 30) * hv;
+      const amax = (A_MAX_CO_SO[jointIdx] || 60) * ha;
+      // Thời gian quỹ đạo hình thang / tam giác khớp với main.py
+      const dCrit = (vmax * vmax) / amax;
+      const sec = diffAngles >= dCrit
+        ? (diffAngles / vmax + vmax / amax)
+        : (2 * Math.sqrt(diffAngles / amax));
+      return Math.round(sec * 1000) + 120;
+    }
+
+    function applyStep(idx) {
+      if (warnIfLocked()) return;
+      if (idx < 0 || idx >= savedSteps.length) return;
+      const step = savedSteps[idx];
+      sendAllJointsPose(KHOP_ROBOT.map(k => step[k.id]));
+    }
+
+    function deleteStep(idx) {
+      savedSteps.splice(idx, 1);
+      renderStepsList();
+      syncStepsToESP32();
+    }
+
+    function clearAllSteps() {
+      if (isRunning) stopRun();
+      savedSteps = [];
+      renderStepsList();
+      syncStepsToESP32();
+      showToast("Đã xóa hết các bước");
+    }
+
+    function toggleRun() {
+      if (isRunning) stopRun();
+      else startRun();
+    }
+
+    function startRun() {
+      if (warnIfLocked()) return;
+      if (savedSteps.length === 0) {
+        showToast("Hãy lưu ít nhất 1 bước trước khi chạy!");
+        return;
+      }
+      isRunning = true;
+      runStepIndex = 0;
+      const btn = document.getElementById("btnRun");
+      btn.textContent = "⏸ TẠM DỪNG";
+      btn.classList.add("running");
+      const modeText = runMode === 'seq' ? 'Lần lượt từng con' : 'Cùng lúc 6 con';
+      showToast(`Đang chạy tự động (${modeText})...`);
+      runLoop();
+    }
+
+    function stopRun() {
+      isRunning = false;
+      clearTimeout(runTimer);
+      const btn = document.getElementById("btnRun");
+      btn.textContent = "▶ CHẠY (RUN)";
+      btn.classList.remove("running");
+      renderStepsList();
+      showToast("Đã dừng chạy tự động");
+    }
+
+    async function runLoop() {
+      if (!isRunning) return;
+      renderStepsList();
+      const step = savedSteps[runStepIndex];
+
+      if (runMode === 'seq') {
+        for (let i = 0; i < KHOP_ROBOT.length; i++) {
+          if (!isRunning) return;
+          const k = KHOP_ROBOT[i];
+          const targetVal = step[k.id];
+          const currentVal = parseInt(document.getElementById("slider-" + k.id).value);
+          const diff = Math.abs(targetVal - currentVal);
+
+          if (diff > 0) {
+            document.getElementById("slider-" + k.id).value = targetVal;
+            onServoChange(k.id, targetVal);
+            onServoRelease(k.id, targetVal);
+            await sleep(getServoTransitTime(diff, i));
+          }
+        }
+      } else {
+        let maxWait = 0;
+        KHOP_ROBOT.forEach((k, i) => {
+          const cur = parseInt(document.getElementById("slider-" + k.id).value);
+          const w = getServoTransitTime(Math.abs(step[k.id] - cur), i);
+          if (w > maxWait) maxWait = w;
+        });
+        applyStep(runStepIndex);
+        if (maxWait > 0) await sleep(maxWait);
+      }
+
+      if (!isRunning) return;
+      const delay = parseInt(document.getElementById("stepDelay").value) || 800;
+      runStepIndex = (runStepIndex + 1) % savedSteps.length;
+      runTimer = setTimeout(runLoop, delay);
+    }
+
+    function isControlLocked() {
+      return isWebStopped || isHardwareLocked;
+    }
+
+    function warnIfLocked() {
+      if (isHardwareLocked) {
+        showToast("🛑 Công tắc phần cứng đang khóa! Hãy mở công tắc để điều khiển.");
+        return true;
+      }
+      if (isWebStopped) {
+        showToast("🛑 Đang Dừng khẩn cấp! Bấm nút 'Tiếp tục điều khiển' để mở khóa.");
+        return true;
+      }
+      return false;
+    }
+
+    function refreshLockUI() {
+      const locked = isControlLocked();
+      const btnStop = document.getElementById("btnEmergencyStop");
+      if (btnStop) {
+        btnStop.classList.toggle("stopped", isWebStopped);
+        btnStop.textContent = isWebStopped ? "▶ TIẾP TỤC ĐIỀU KHIỂN" : "🛑 DỪNG KHẨN CẤP";
+      }
+      // Khóa / mở các thanh trượt và nút điều khiển
+      KHOP_ROBOT.forEach(k => {
+        const s = document.getElementById("slider-" + k.id);
+        if (s) s.disabled = locked;
+      });
+      document.querySelectorAll(".btn-90, .btn-run, .btn-home, .btn-save").forEach(b => {
+        b.disabled = locked;
+      });
+    }
+
+    function setWebStoppedUI(stopped) {
+      isWebStopped = stopped;
+      refreshLockUI();
+    }
+
+    function setHardwareLockUI(locked) {
+      isHardwareLocked = locked;
+      refreshLockUI();
+    }
+
+    function haltAllWebMotion() {
+      if (isRunning) stopRun();
+      KHOP_ROBOT.forEach(k => {
+        if (lastSentAngles[k.id] !== undefined) {
+          targetAngles[k.id] = lastSentAngles[k.id];
+        } else {
+          delete targetAngles[k.id];
+        }
+      });
+    }
+
+    function emergencyStop() {
+      if (!isWebStopped) {
+        // LẦN BẤM 1: Dừng khẩn cấp và khóa điều khiển cho tới khi bấm lại
+        haltAllWebMotion();
+        setWebStoppedUI(true);
+        if (isConnected && ws && ws.readyState === WebSocket.OPEN) {
+          ws.send("STOP");
+        }
+        document.getElementById("logPreview").textContent = "🛑 ĐANG DỪNG KHẨN CẤP — Nhấn 'Tiếp tục điều khiển' để mở khóa!";
+        showToast("🛑 ĐÃ DỪNG KHẨN CẤP! Bấm lại nút đó để mở khóa.");
+      } else {
+        // LẦN BẤM 2: Mở khóa điều khiển tiếp
+        setWebStoppedUI(false);
+        if (isConnected && ws && ws.readyState === WebSocket.OPEN) {
+          ws.send("RESUME");
+        }
+        if (isHardwareLocked) {
+          document.getElementById("logPreview").textContent = "🛑 Công tắc phần cứng vẫn đang khóa (E-STOP)!";
+          showToast("⚠️ Công tắc phần cứng vẫn đang khóa!");
+        } else {
+          document.getElementById("logPreview").textContent = "▶ Đã mở khóa — Sẵn sàng điều khiển tiếp!";
+          showToast("▶ ĐÃ MỞ KHÓA — ĐIỀU KHIỂN TIẾP!");
+        }
+      }
+    }
+
+    function applySyncedAngles(csvAngles) {
+      const parts = csvAngles.trim().split(",");
+      parts.forEach((p, idx) => {
+        if (p !== "" && idx < KHOP_ROBOT.length) {
+          const id = KHOP_ROBOT[idx].id;
+          const ang = parseInt(p);
+          if (!isNaN(ang)) {
+            document.getElementById("slider-" + id).value = ang;
+            document.getElementById("val-" + id).textContent = String(ang).padStart(3, "0");
+            targetAngles[id] = ang;
+            lastSentAngles[id] = ang;
+            localStorage.setItem("servo_" + id, ang);
+          }
+        }
+      });
+    }
+
+    // ===== KẾT NỐI WEBSOCKET VỚI ESP32-S3 =====
+    function toggleConnect() {
+      if (isConnected) {
+        disconnectWS();
+      } else {
+        connectWS();
+      }
+    }
+
+    function connectWS() {
+      const ipInput = document.getElementById("espIpInput");
+      const host = (ipInput && ipInput.value.trim()) ? ipInput.value.trim() : (location.hostname || "192.168.4.1");
+      const wsUrl = `ws://${host}/ws`;
+
+      document.getElementById("logPreview").textContent = `Đang kết nối tới ${wsUrl}...`;
+
+      try {
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+          isConnected = true;
+          updateUIConnect(true);
+          showToast("Đã kết nối WiFi ESP32-S3!");
+          document.getElementById("logPreview").textContent = `Đã kết nối ${wsUrl} ✓`;
+
+          // Đồng bộ mức tốc độ & góc hiển thị trên thanh trượt xuống OLED (không quay servo)
+          const initAngles = KHOP_ROBOT.map(k => parseInt(document.getElementById("slider-" + k.id).value)).join(",");
+          ws.send(`INIT_ANGLES:${initAngles}`);
+
+          targetSpeed = currentSpeedMode;
+          lastSentSpeed = null;
+          scheduleDispatch();
+        };
+
+        ws.onmessage = (event) => {
+          const str = String(event.data).trim();
+          if (!str) return;
+
+          if (str.includes("OK_SPD:")) {
+            const spd = str.split("OK_SPD:")[1].trim();
+            const ten = spd === 'CHAM' ? '🐢 Chậm (Siêu êm)' : spd === 'TB' ? '🚗 Vừa (Mượt mà)' : spd === 'NHANH' ? '⚡ Nhanh (Tăng tốc mềm)' : spd;
+            document.getElementById("logPreview").textContent = `⚡ ESP32 xác nhận: ${ten}`;
+            showToast(`⚡ Tốc độ ESP32: ${ten}`);
+          } else if (str.includes("SYNC_STEPS:")) {
+            try {
+              const rawJson = str.split("SYNC_STEPS:")[1].trim();
+              const arr = JSON.parse(rawJson);
+              if (Array.isArray(arr)) {
+                savedSteps = arr.map(normalizeStep);
+                localStorage.setItem("robot_saved_steps", JSON.stringify(arr));
+                renderStepsList();
+              }
+            } catch (e) {
+              console.warn("Lỗi SYNC_STEPS:", e);
+            }
+          } else if (str.includes("OK_STEPS:")) {
+            const cnt = str.split("OK_STEPS:")[1].trim();
+            document.getElementById("logPreview").textContent = `💾 Đã lưu ${cnt} bước vào bộ nhớ ESP32 ✓`;
+          } else if (str.includes("OK_STOP:")) {
+            applySyncedAngles(str.split("OK_STOP:")[1]);
+            setWebStoppedUI(true);
+            document.getElementById("logPreview").textContent = "🛑 ĐANG DỪNG KHẨN CẤP — Nhấn 'Tiếp tục điều khiển' để mở khóa!";
+          } else if (str.includes("OK_RESUME")) {
+            setWebStoppedUI(false);
+            document.getElementById("logPreview").textContent = "▶ Đã mở khóa — Sẵn sàng điều khiển tiếp!";
+          } else if (str.includes("WEB_STOP_ACTIVE")) {
+            setWebStoppedUI(true);
+            showToast("🛑 Đang Dừng khẩn cấp! Bấm nút 'Tiếp tục điều khiển' trước.");
+          } else if (str.includes("E_STOP_ON")) {
+            haltAllWebMotion();
+            if (str.includes("E_STOP_ON:")) {
+              applySyncedAngles(str.split("E_STOP_ON:")[1]);
+            }
+            setHardwareLockUI(true);
+            document.getElementById("logPreview").textContent = "🛑 CÔNG TẮC PHẦN CỨNG ĐANG KHÓA (E-STOP)!";
+            document.getElementById("statusText").textContent = "🛑 ĐANG KHÓA CÔNG TẮC";
+            document.getElementById("statusBadge").classList.remove("connected");
+            showToast("🛑 CÔNG TẮC PHẦN CỨNG ĐANG KHÓA — ĐÃ TẮT CHẠY TỰ ĐỘNG!");
+          } else if (str.includes("E_STOP_OFF")) {
+            setHardwareLockUI(false);
+            document.getElementById("logPreview").textContent = isWebStopped
+              ? "🛑 Công tắc đã mở, nhưng nút Dừng trên Web vẫn đang khóa!"
+              : "✓ Công tắc phần cứng đã mở khóa — Sẵn sàng!";
+            document.getElementById("statusText").textContent = "Đã kết nối WiFi ✓";
+            document.getElementById("statusBadge").classList.add("connected");
+            showToast("✓ ĐÃ MỞ KHÓA CÔNG TẮC — SẴN SÀNG!");
+          } else if (str.includes("LOCK_ACTIVE")) {
+            haltAllWebMotion();
+            setHardwareLockUI(true);
+            showToast("⚠️ Cảnh báo: Công tắc phần cứng đang khóa!");
+          } else if (str.includes("PCA9685_OK")) {
+            isWebStopped = false;
+            isHardwareLocked = false;
+            refreshLockUI();
+            document.getElementById("logPreview").textContent = "ESP32-S3 & PCA9685 sẵn sàng ✓";
+          } else {
+            document.getElementById("logPreview").textContent = "ESP32: " + str;
+          }
+        };
+
+        ws.onclose = () => {
+          if (isConnected) {
+            isConnected = false;
+            updateUIConnect(false);
+            showToast("Đã ngắt kết nối WiFi!");
+          }
+          document.getElementById("logPreview").textContent = "Kết nối WebSocket đã đóng.";
+        };
+
+        ws.onerror = () => {
+          isConnected = false;
+          updateUIConnect(false);
+          showToast("Không kết nối được ESP32-S3! Hãy kiểm tra WiFi 'RobotArm_5DOF'.");
+          document.getElementById("logPreview").textContent = "Lỗi kết nối WebSocket.";
+        };
+      } catch (err) {
+        showToast("Lỗi WebSocket: " + err.message);
+      }
+    }
+
+    function disconnectWS() {
+      isConnected = false;
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      updateUIConnect(false);
+      showToast("Đã ngắt kết nối WiFi");
+    }
+
+    function updateUIConnect(state) {
+      const badge = document.getElementById("statusBadge");
+      const text = document.getElementById("statusText");
+      const btn = document.getElementById("btnConnect");
+      const ipInput = document.getElementById("espIpInput");
+
+      if (state) {
+        badge.classList.add("connected");
+        text.textContent = "Đã kết nối WiFi ✓";
+        btn.classList.add("connected");
+        btn.innerHTML = "<span>✕ Ngắt WiFi</span>";
+        if (ipInput) ipInput.disabled = true;
+      } else {
+        badge.classList.remove("connected");
+        text.textContent = "Chưa kết nối WiFi";
+        btn.classList.remove("connected");
+        btn.innerHTML = "<span>📶 Kết Nối WiFi</span>";
+        if (ipInput) ipInput.disabled = false;
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+    }
+
+    // Khởi tạo
+    initTheme();
+    renderSliders();
+    renderStepsList();
+    setRunMode(runMode);
+
+    // Nếu mở trực tiếp từ ESP32 (http://192.168.4.1), tự điền IP và tự động kết nối
+    if (location.hostname && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+      const ipInput = document.getElementById("espIpInput");
+      if (ipInput) ipInput.value = location.hostname;
+      connectWS();
+    }
+  </script>
+</body>
+</html>
